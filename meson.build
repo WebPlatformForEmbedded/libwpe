@@ -86,7 +86,7 @@ if pkg_cflags.length() > 0
 	add_project_arguments(pkg_cflags, language: ['c', 'cpp'])
 endif
 
-libwpe = library('wpe-' + api_version,
+wpe_sources = [
 	'src/alloc.c',
 	'src/gamepad.c',
 	'src/input-xkb.c',
@@ -99,14 +99,29 @@ libwpe = library('wpe-' + api_version,
 	'src/renderer-host.c',
 	'src/version.c',
 	'src/view-backend.c',
-	get_option('default_library') == 'shared' ? 'src/loader.c' : 'src/loader-static.c',
-	install: true,
-	dependencies: dependencies,
-	version: soversion,
-	soversion: soversion_major,
-	gnu_symbol_visibility: 'hidden',
-	include_directories: include_directories('include'),
-)
+]
+
+wpe_kwargs = {
+	'install': true,
+	'dependencies': dependencies,
+	'gnu_symbol_visibility': 'hidden',
+	'include_directories': include_directories('include'),
+}
+
+# Only the static library gets its loader interface from the linked backend.
+if get_option('default_library') != 'shared'
+	libwpe = static_library('wpe-' + api_version, wpe_sources, 'src/loader-static.c',
+		kwargs: wpe_kwargs,
+	)
+endif
+
+if get_option('default_library') != 'static'
+	libwpe = shared_library('wpe-' + api_version, wpe_sources, 'src/loader.c',
+		version: soversion,
+		soversion: soversion_major,
+		kwargs: wpe_kwargs,
+	)
+endif
 
 subdir('include')
 import('pkgconfig').generate(
